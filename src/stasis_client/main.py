@@ -3,17 +3,17 @@ import asyncio
 import logging
 from pathlib import Path
 
+from aethernet.link_loading import LinkConfigError, load_link_factory
 from nicegui import app, ui
 
 from stasis_client.config import ClientConfig
-from stasis_client.link_loading import LinkConfigError, load_link_factory
 from stasis_client.logging_utils import BroadcastLogHandler
 from stasis_client.page import register_pages
 from stasis_client.session import AethernetSession
 
 logger = logging.getLogger(__name__)
 
-ASSETS_DIR = Path(__file__).resolve().parent.parent.parent / "assets"
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
 
 def parse_args() -> argparse.Namespace:
@@ -28,8 +28,8 @@ def parse_args() -> argparse.Namespace:
         "--link-config",
         type=Path,
         default=None,
-        help="Path to the link config file defining create_link(logger) "
-             "(default: ./aethernet_link.py, or $AETHERNET_LINK_CONFIG).",
+        help="Path to the link config file defining create_link(mode, logger) "
+        "(default: ./aethernet_link.py, or $AETHERNET_LINK_CONFIG).",
     )
     parser.add_argument(
         "--log-level",
@@ -57,7 +57,9 @@ config = build_config()
 # to in-memory history + async listeners, feeding the settings dialog's
 # Logs tab.
 log_handler = BroadcastLogHandler()
-logging.basicConfig(level=config.log_level, handlers=[log_handler, logging.StreamHandler()])
+logging.basicConfig(
+    level=config.log_level, handlers=[log_handler, logging.StreamHandler()]
+)
 
 # Serves assets/startup.mp3 (and anything else dropped in assets/) at
 # /assets/... for the splash screen and any future static content.
@@ -79,9 +81,14 @@ async def on_startup() -> None:
     await session.connect()
 
     from stasis_client.settings import Settings
+
     saved_settings = Settings.load()
     if saved_settings.stream_mode != session.stream_mode:
-        interval_ms = saved_settings.stream_interval_ms if saved_settings.stream_mode == "interval" else None
+        interval_ms = (
+            saved_settings.stream_interval_ms
+            if saved_settings.stream_mode == "interval"
+            else None
+        )
         await session.set_stream_mode(saved_settings.stream_mode, interval_ms)
 
 
@@ -96,7 +103,9 @@ def run() -> None:
         port=config.ui_port,
         title=config.ui_title,
         native=config.native_window,
-        window_size=(config.window_width, config.window_height) if config.native_window else None,
+        window_size=(config.window_width, config.window_height)
+        if config.native_window
+        else None,
         storage_secret=config.storage_secret,
         dark=True,
         reload=False,

@@ -1,5 +1,5 @@
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from nicegui import ui
 
@@ -32,7 +32,9 @@ def render_top_panel(
     with ui.row().classes(
         "w-full items-center gap-4 px-4 py-2 bg-neutral-900 border-b border-neutral-800"
     ):
-        ui.label("Aethernet Stasis").classes("text-neutral-300 font-medium tracking-wide")
+        ui.label("Aethernet Stasis").classes(
+            "text-neutral-300 font-medium tracking-wide"
+        )
 
         ui.separator().props("vertical").classes("bg-neutral-700")
 
@@ -41,35 +43,40 @@ def render_top_panel(
         )
 
         mode_badge = ui.badge(settings.mode.upper()).classes(
-            "text-xs " + ("bg-emerald-700" if settings.mode == "live" else "bg-amber-700")
+            "text-xs "
+            + ("bg-emerald-700" if settings.mode == "live" else "bg-amber-700")
         )
 
         recording_label = ui.label("").classes("text-red-400 text-sm font-mono")
 
         with ui.row().classes("items-center gap-1") as events_nav:
             prev_btn = ui.button(icon="chevron_left").props("flat dense size=sm")
-            events_counter = ui.label("0 / 0").classes("text-neutral-400 text-xs font-mono w-16 text-center")
+            events_counter = ui.label("0 / 0").classes(
+                "text-neutral-400 text-xs font-mono w-16 text-center"
+            )
             next_btn = ui.button(icon="chevron_right").props("flat dense size=sm")
-            event_label = ui.label("").classes("text-neutral-300 text-xs max-w-xs truncate")
+            event_label = ui.label("").classes(
+                "text-neutral-300 text-xs max-w-xs truncate"
+            )
         events_nav.set_visibility(recorder.recording)
 
         ui.space()
 
-        with ui.button(icon="report_problem").props("flat dense round") as error_button:
+        with ui.button(icon="report_problem").props("flat dense round"):
             error_badge = ui.badge("0").props("color=red floating").classes("text-xs")
-            with ui.menu() as error_menu:
+            with ui.menu():
                 error_list_column = ui.column().classes("p-2 gap-1 max-w-md")
 
-        ui.button(icon="content_paste_go", on_click=lambda: session.upload_clipboard()).props(
-            "flat dense round"
-        ).tooltip("Send local clipboard to remote host")
-        ui.button(icon="content_paste", on_click=lambda: session.download_clipboard()).props(
-            "flat dense round"
-        ).tooltip("Pull remote clipboard to local")
+        ui.button(
+            icon="content_paste_go", on_click=lambda: session.upload_clipboard()
+        ).props("flat dense round").tooltip("Send local clipboard to remote host")
+        ui.button(
+            icon="content_paste", on_click=lambda: session.download_clipboard()
+        ).props("flat dense round").tooltip("Pull remote clipboard to local")
 
-        ui.button(icon="settings", on_click=on_open_settings).props("flat dense round").tooltip(
-            "Settings"
-        )
+        ui.button(icon="settings", on_click=on_open_settings).props(
+            "flat dense round"
+        ).tooltip("Settings")
         ui.button(icon="link_off", on_click=on_disconnect).props(
             "flat dense round color=red"
         ).tooltip("Disconnect")
@@ -114,7 +121,9 @@ def render_top_panel(
             if not messages:
                 ui.label("No errors.").classes("text-neutral-500 text-sm")
             for message in messages[-20:][::-1]:
-                ui.label(message).classes("text-red-300 text-xs font-mono whitespace-pre-wrap")
+                ui.label(message).classes(
+                    "text-red-300 text-xs font-mono whitespace-pre-wrap"
+                )
 
     def refresh_mode_badge(mode: str) -> None:
         mode_badge.text = mode.upper()
@@ -122,8 +131,6 @@ def render_top_panel(
             remove="bg-emerald-700 bg-amber-700",
             add="bg-emerald-700" if mode == "live" else "bg-amber-700",
         )
-
-    settings_mode_watcher = refresh_mode_badge
 
     update_events_view()
 

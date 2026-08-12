@@ -1,25 +1,76 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "stasis-client"
-version = "0.0.0"
-description = "Aethernet Stasis remote access client."
+version = "0.1.0"
+description = "Local remote-desktop client for the Aethernet Stasis protocol."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE*"]
+requires-python = ">=3.12"
 authors = [
     { name = "Walter Kerrigan", email = "esolment@gmail.com" },
 ]
-requires-python = ">=3.12"
+keywords = ["remote-desktop", "aethernet", "stasis", "remote-control"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
 dependencies = [
-    "aethernet-core",
+    "aethernet-core>=3.0.0,<4",
     "nicegui>=3.15,<4",
     "pywebview[qt]>=6.2.1,<7",
     "pillow>=12.3,<13",
     "pygame>=2.6.1,<3",
 ]
 
+[project.optional-dependencies]
+lint = [
+    "ruff>=0.16,<1",
+    "mypy>=2.3,<3",
+]
+
+build = [
+    "twine>=7,<8",
+    "build>=1.5,<2",
+]
+
+dev = [
+    "stasis-client[lint,build]",
+]
+
+[project.urls]
+Homepage = "https://github.com/solment-slet/stasis-client"
+Repository = "https://github.com/solment-slet/stasis-client"
+
 [project.scripts]
 stasis = "stasis_client.main:run"
 
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+[tool.ruff.lint]
+extend-select = ["I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["stasis_client"]
+combine-as-imports = true
+
+[[tool.mypy.overrides]]
+module = "aethernet.*"
+ignore_missing_imports = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/stasis_client"]
+
+[tool.hatch.build]
+# assets/ (startup.mp3 etc.) ships inside the package. `artifacts` forces
+# inclusion even if these files are matched by a .gitignore rule (e.g. a
+# generic *.mp3 ignore) - hatchling's default file selection is
+# VCS-aware and silently drops gitignored files otherwise.
+artifacts = [
+    "src/stasis_client/assets/*",
+]

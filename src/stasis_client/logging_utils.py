@@ -9,9 +9,10 @@ this handler's history and subscribes to live updates.
 import asyncio
 import logging
 from collections import deque
-from typing import Awaitable, Callable
+from collections.abc import Callable, Coroutine
+from typing import Any
 
-LogListener = Callable[[str], Awaitable[None]]
+LogListener = Callable[[str], Coroutine[Any, Any, None]]
 
 DEFAULT_LOG_FORMAT = "%(asctime)s %(levelname)-8s %(name)s: %(message)s"
 

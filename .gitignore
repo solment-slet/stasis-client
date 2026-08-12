@@ -1,2 +1,61 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.Python
+
+# Сборка
+build/
+dist/
+*.egg-info/
+*.egg
+MANIFEST
+pip-wheel-metadata/
+*.whl
+
+# Виртуальные окружения
+.venv/
+venv/
+env/
+ENV/
+
+# uv
+.uv/
+uv.lock
+
+# Тесты, покрытие и профилировщики
+.pytest_cache/
+.coverage*
+htmlcov/
+.tox/
+.hypothesis/
+/profile.svg
+
+# Линтеры
+.mypy_cache/
+.ruff_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# NiceGUI
+.nicegui/
+
+# aethernet_link для тестов
 /aethernet_link.py
+
+# Редакторы
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Переменные окружения
 .env
+.env.*
+!.env.example

@@ -1,8 +1,8 @@
 import os
-from pathlib import Path
 from dataclasses import dataclass
+from pathlib import Path
 
-from stasis_client.link_loading import DEFAULT_LINK_CONFIG_FILENAME
+from aethernet.link_loading import DEFAULT_LINK_CONFIG_FILENAME
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,9 @@ class ClientConfig:
             window_height=int(os.environ.get("AETHERNET_UI_HEIGHT", "800")),
             link_config_path=Path(
                 os.environ.get("AETHERNET_LINK_CONFIG", DEFAULT_LINK_CONFIG_FILENAME)
-            ).expanduser().resolve(),
+            )
+            .expanduser()
+            .resolve(),
             # DEBUG by default: this is a local desktop tool, not a busy
             # server, so the verbosity cost is low and it keeps the
             # in-app log viewer useful without extra setup.
@@ -40,7 +42,9 @@ class ClientConfig:
             # Required by NiceGUI's storage (used to persist Settings).
             # Change this for any real deployment; a fixed dev default is
             # fine for a local single-user tool.
-            storage_secret=os.environ.get("AETHERNET_STORAGE_SECRET", "aethernet-dev-secret"),
+            storage_secret=os.environ.get(
+                "AETHERNET_STORAGE_SECRET", "aethernet-dev-secret"
+            ),
         )
 
     def with_overrides(
@@ -55,11 +59,14 @@ class ClientConfig:
             ui_host=self.ui_host,
             ui_port=self.ui_port,
             ui_title=self.ui_title,
-            native_window=self.native_window if native_window is None else native_window,
+            native_window=self.native_window
+            if native_window is None
+            else native_window,
             window_width=self.window_width,
             window_height=self.window_height,
             link_config_path=(
-                self.link_config_path if link_config_path is None
+                self.link_config_path
+                if link_config_path is None
                 else link_config_path.expanduser().resolve()
             ),
             log_level=self.log_level if log_level is None else log_level.upper(),

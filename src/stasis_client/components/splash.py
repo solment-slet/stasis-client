@@ -6,7 +6,7 @@ from nicegui import ui
 
 logger = logging.getLogger(__name__)
 
-_ASSETS_DIR = Path(__file__).resolve().parent.parent.parent.parent / "assets"
+_ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 _STARTUP_SOUND_PATH = _ASSETS_DIR / "startup.mp3"
 
 # Matches the length of assets/startup.mp3 (~3s). The overlay stays fully
@@ -17,9 +17,11 @@ _FADE_SECONDS = 2.5
 
 
 def render_splash() -> None:
-    overlay = ui.element("div").classes(
-        "fixed inset-0 z-[9999] bg-black flex items-center justify-center"
-    ).style(f"transition: opacity {_FADE_SECONDS}s ease-out; opacity: 1;")
+    overlay = (
+        ui.element("div")
+        .classes("fixed inset-0 z-[9999] bg-black flex items-center justify-center")
+        .style(f"transition: opacity {_FADE_SECONDS}s ease-out; opacity: 1;")
+    )
 
     with overlay:
         ui.label("AETHERNET STASIS").classes(

@@ -4,7 +4,15 @@ discarded or sent to the remote host as a single batch.
 
 from dataclasses import dataclass
 
-from aethernet.stasis.actions import Action, MoveMouse, ClickButton, TypeText, PressKey, ReleaseKey, Scroll
+from aethernet.stasis.actions import (
+    Action,
+    ClickButton,
+    MoveMouse,
+    PressKey,
+    ReleaseKey,
+    Scroll,
+    TypeText,
+)
 
 
 @dataclass

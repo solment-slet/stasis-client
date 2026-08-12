@@ -1,11 +1,17 @@
 import asyncio
 import base64
 import logging
+from dataclasses import dataclass, field
 
+from aethernet.stasis.actions import (
+    ClickButton,
+    MoveMouse,
+    PressKey,
+    ReleaseKey,
+    Scroll,
+)
 from nicegui import ui
 from nicegui.events import KeyEventArguments
-
-from aethernet.stasis.actions import MoveMouse, ClickButton, PressKey, ReleaseKey, Scroll
 
 from stasis_client.components.big_input_dialog import render_big_input_dialog
 from stasis_client.components.settings_dialog import render_settings_dialog
@@ -32,6 +38,13 @@ document.addEventListener('keydown', function (e) {
     }
 }, { capture: true });
 """
+
+
+@dataclass
+class KeyState:
+    held_modifiers: set[str] = field(default_factory=set)
+    pending_modifiers: dict[str, PressKey] = field(default_factory=dict)
+    swallowed_keys: set[str] = field(default_factory=set)
 
 
 def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) -> None:
@@ -63,12 +76,24 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
                 recorder.cancel()
                 top_refs.refresh_recording()
             if mode_changed:
-                interval_ms = settings.stream_interval_ms if settings.stream_mode == "interval" else None
-                asyncio.create_task(session.set_stream_mode(settings.stream_mode, interval_ms))
+                interval_ms = (
+                    settings.stream_interval_ms
+                    if settings.stream_mode == "interval"
+                    else None
+                )
+                asyncio.create_task(
+                    session.set_stream_mode(settings.stream_mode, interval_ms)
+                )
 
-        async def do_disconnect() -> None:
-            await session.disconnect()
-            ui.notify("Disconnected.", type="warning")
+        def on_disconnect_click() -> None:
+            client = ui.context.client
+
+            async def _do_disconnect() -> None:
+                await session.disconnect()
+                with client:
+                    ui.notify("Disconnected.", type="warning")
+
+            asyncio.create_task(_do_disconnect())
 
         def open_settings() -> None:
             settings_dialog.open()
@@ -78,16 +103,24 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
             recorder=recorder,
             settings=settings,
             on_open_settings=open_settings,
-            on_disconnect=lambda: asyncio.create_task(do_disconnect()),
+            on_disconnect=on_disconnect_click,
         )
 
         # --- Screen -----------------------------------------------------
 
-        with ui.column().classes("flex-1 min-h-0 w-full items-center justify-center p-2 gap-0"):
-            image = ui.interactive_image(source="", cross=False, events=["click"]).classes(
+        with ui.column().classes(
+            "flex-1 min-h-0 w-full items-center justify-center p-2 gap-0"
+        ):
+            image = ui.interactive_image(
+                source="", cross=False, events=["click"]
+            ).classes(
                 "max-h-full max-w-full w-auto h-auto object-contain rounded border border-neutral-800"
             )
-        image.on("wheel", lambda e: asyncio.create_task(on_wheel(e)), args=["deltaX", "deltaY"])
+        image.on(
+            "wheel",
+            lambda e: asyncio.create_task(on_wheel(e)),
+            args=["deltaX", "deltaY"],
+        )
 
         has_frame = {"value": False}
 
@@ -159,10 +192,10 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
             x, y = click_state["x"], click_state["y"]
             click_state["count"] = 0
             if settings.mode == "live":
-                await session.move_and_click(x, y, clicks=count)
+                await session.move_and_click(x, y, clicks=int(count))
             elif recorder.recording:
                 try:
-                    host_x, host_y = session._scale_to_host(x, y)  # noqa: SLF001
+                    host_x, host_y = session._scale_to_host(x, y)
                 except RuntimeError:
                     return
                 recorder.add(MoveMouse(host_x, host_y))
@@ -211,12 +244,12 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
         # try_hotkeys and flush_pending_modifiers are nested closures that
         # both read AND mutate this state; if any of them ever assigns a
         # bare name like `held_modifiers = ...` instead of mutating
-        # key_state["held_modifiers"], Python treats that name as local
+        # key_state.held_modifiers, Python treats that name as local
         # to the whole enclosing function and every earlier read of it
         # raises "free variable" - keeping it all behind one dict makes
         # that class of bug impossible.
         #
-        # key_state["held_modifiers"] is tracked from our own observed
+        # key_state.held_modifiers is tracked from our own observed
         # keydown/keyup of Control/Shift/Alt/Meta, rather than trusting
         # the browser's e.modifiers flags. Browsers can fail to deliver a
         # modifier's keyup (typically when it was released while focus sat
@@ -227,18 +260,14 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
         # update held_modifiers unconditionally, even while a dialog has
         # focus, so our own tracking can't desync the same way.
         #
-        # key_state["pending_modifiers"] holds modifier keydowns we have
+        # key_state.pending_modifiers holds modifier keydowns we have
         # NOT yet forwarded/recorded, because at the moment they're
         # pressed we don't yet know whether they're about to become part
         # of a hotkey combo (e.g. Ctrl+Shift+Enter). They're either
         # discarded (hotkey matched) or flushed - forwarded/recorded in
         # order - once the next key tells us they weren't part of one.
 
-        key_state = {
-            "held_modifiers": set(),
-            "pending_modifiers": {},
-            "swallowed_keys": set(),
-        }
+        key_state = KeyState()
         _MODIFIER_JS_KEYS = {name: js for js, name in _MODIFIER_KEYS.items()}
 
         def dialog_has_focus() -> bool:
@@ -247,7 +276,7 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
         async def flush_pending_modifiers() -> None:
             """Forwards/records modifier presses we'd been holding back,
             once we know they did NOT end up completing a hotkey."""
-            pending = key_state["pending_modifiers"]
+            pending = key_state.pending_modifiers
             for name in list(pending):
                 action = pending.pop(name)
                 if settings.mode == "live":
@@ -257,7 +286,7 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
                     top_refs.refresh_recording()
 
         async def try_hotkeys(js_key: str) -> bool:
-            held = key_state["held_modifiers"]
+            held = key_state.held_modifiers
             if Hotkey.parse(settings.screen_request_hotkey).matches_held(held, js_key):
                 await session.request_screen()
                 return True
@@ -287,9 +316,9 @@ def register_pages(session: AethernetSession, log_handler: BroadcastLogHandler) 
         async def handle_key(e: KeyEventArguments) -> None:
             js_key = str(e.key)
             modifier_name = _MODIFIER_KEYS.get(js_key)
-            held = key_state["held_modifiers"]
-            pending = key_state["pending_modifiers"]
-            swallowed = key_state["swallowed_keys"]
+            held = key_state.held_modifiers
+            pending = key_state.pending_modifiers
+            swallowed = key_state.swallowed_keys
 
             if dialog_has_focus():
                 # Modifier tracking above still runs so it can't desync

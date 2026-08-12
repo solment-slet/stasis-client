@@ -1,17 +1,22 @@
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from io import BytesIO
-from typing import Callable, Awaitable
 
-from PIL import Image
-
+from aethernet.link_loading import LinkFactory
 from aethernet.stasis.actions import (
-    Action, MoveMouse, ClickButton, Scroll, TypeText, PressKey, ReleaseKey,
-    SetClipboard, GetClipboard,
+    Action,
+    ClickButton,
+    GetClipboard,
+    MoveMouse,
+    PressKey,
+    ReleaseKey,
+    Scroll,
+    SetClipboard,
+    TypeText,
 )
 from aethernet.stasis.client import AethernetStasisClient
-
-from stasis_client.link_loading import LinkFactory
+from PIL import Image
 
 logger = logging.getLogger(__name__)
 link_logger = logging.getLogger("aethernet.link")
@@ -54,7 +59,7 @@ class AethernetSession:
     async def connect(self) -> None:
         if self._client is not None:
             return
-        link = await self._link_factory(link_logger)
+        link = await self._link_factory("client", link_logger)
         client = AethernetStasisClient(link)
         metadata = await client.connect()
         self._client = client
@@ -119,7 +124,9 @@ class AethernetSession:
             return
         await self._client.execute_actions(actions)
 
-    async def move_and_click(self, image_x: float, image_y: float, button: str = "left", clicks: int = 1) -> None:
+    async def move_and_click(
+        self, image_x: float, image_y: float, button: str = "left", clicks: int = 1
+    ) -> None:
         x, y = self._scale_to_host(image_x, image_y)
         await self.send_actions([MoveMouse(x, y), ClickButton(button, clicks)])
 
@@ -179,7 +186,9 @@ class AethernetSession:
         if self._client is None or self._client.server_metadata is None:
             raise RuntimeError("Cannot translate coordinates: not connected.")
         if self._last_screen_size is None:
-            raise RuntimeError("Cannot translate coordinates: no screen frame received yet.")
+            raise RuntimeError(
+                "Cannot translate coordinates: no screen frame received yet."
+            )
 
         screen_w, screen_h = self._last_screen_size
         host = self._client.server_metadata.remote_host
@@ -219,5 +228,5 @@ class AethernetSession:
 
 def _encode_png(image: Image.Image) -> bytes:
     buffer = BytesIO()
-    image.save(buffer, format="PNG")
+    image.save(buffer, format="JPEG", quality=80)
     return buffer.getvalue()

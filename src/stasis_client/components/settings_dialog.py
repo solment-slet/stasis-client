@@ -1,4 +1,4 @@
-from typing import Callable
+from collections.abc import Callable
 
 from nicegui import ui
 
@@ -27,18 +27,32 @@ def render_settings_dialog(
         "multi_click_window_ms": settings.multi_click_window_ms,
     }
 
-    with ui.dialog() as dialog, ui.card().classes(
-        "w-[640px] max-w-full bg-neutral-900 text-neutral-200"
+    def _set_multi_click_window(value: str | int | None) -> None:
+        if value is not None:
+            draft["multi_click_window_ms"] = int(value)
+
+    def _set_stream_interval_ms(value: str | int | None) -> None:
+        if value is not None:
+            draft["stream_interval_ms"] = int(value)
+
+    with (
+        ui.dialog() as dialog,
+        ui.card().classes("w-[640px] max-w-full bg-neutral-900 text-neutral-200"),
     ):
         with ui.tabs().classes("w-full") as tabs:
             general_tab = ui.tab("General")
             hotkeys_tab = ui.tab("Hotkeys")
             logs_tab = ui.tab("Logs")
 
-        with ui.tab_panels(tabs, value=general_tab).classes("w-full max-h-[60vh] overflow-y-auto"):
+        with ui.tab_panels(tabs, value=general_tab).classes(
+            "w-full max-h-[60vh] overflow-y-auto"
+        ):
             with ui.tab_panel(general_tab):
                 ui.select(
-                    {"live": "Live - send events immediately", "snap": "Snap - record, then send"},
+                    {
+                        "live": "Live - send events immediately",
+                        "snap": "Snap - record, then send",
+                    },
                     label="Session mode",
                     value=draft["mode"],
                     on_change=lambda e: draft.__setitem__("mode", e.value),
@@ -46,12 +60,11 @@ def render_settings_dialog(
 
                 ui.number(
                     "Multi-click window (ms)",
-                    value=draft["multi_click_window_ms"],
+                    value=float(draft["multi_click_window_ms"]),
                     min=100,
                     max=1000,
                     step=50,
-                    on_change=lambda e: e.value is not None
-                    and draft.__setitem__("multi_click_window_ms", int(e.value)),
+                    on_change=lambda e: _set_multi_click_window(e.value),
                 ).classes("w-full").tooltip(
                     "How long to wait after a click to see if more follow, "
                     "before sending it as a single/double/... click."
@@ -62,12 +75,11 @@ def render_settings_dialog(
 
                 interval_input = ui.number(
                     "Interval (ms)",
-                    value=draft["stream_interval_ms"],
+                    value=float(draft["stream_interval_ms"]),
                     min=50,
                     max=10000,
                     step=50,
-                    on_change=lambda e: e.value is not None
-                    and draft.__setitem__("stream_interval_ms", int(e.value)),
+                    on_change=lambda e: _set_stream_interval_ms(e.value),
                 ).classes("w-full")
                 interval_input.set_visibility(draft["stream_mode"] == "interval")
 
@@ -98,10 +110,16 @@ def render_settings_dialog(
                         error_label.text = ""
                         draft[field_name] = e.value
 
-                    ui.input(label, value=draft[field_name], on_change=on_change).classes("w-full")
+                    ui.input(
+                        label, value=str(draft[field_name]), on_change=on_change
+                    ).classes("w-full")
 
-                ui.label("Combos like Ctrl+Shift+R.").classes("text-neutral-500 text-xs")
-                hotkey_field("screen_request_hotkey", "Request screen frame (on_request mode)")
+                ui.label("Combos like Ctrl+Shift+R.").classes(
+                    "text-neutral-500 text-xs"
+                )
+                hotkey_field(
+                    "screen_request_hotkey", "Request screen frame (on_request mode)"
+                )
                 hotkey_field("big_input_hotkey", "Open big text input")
                 hotkey_field("snap_start_hotkey", "Snap: start recording")
                 hotkey_field("snap_cancel_hotkey", "Snap: cancel recording")
@@ -118,12 +136,22 @@ def render_settings_dialog(
                     log_view.push(line)
 
                 log_handler.add_listener(on_log_line)
+                # Each browser tab/reconnect re-runs render_settings_dialog(),
+                # registering a fresh listener closed over this client's
+                # log_view. Without unregistering it, a dead/disconnected
+                # client's listener keeps firing on every future log line,
+                # pushing into a UI element NiceGUI has already garbage
+                # collected - hence "Client has been deleted but is still
+                # being used". Tie the listener's lifetime to this client.
+                ui.context.client.on_disconnect(
+                    lambda: log_handler.remove_listener(on_log_line)
+                )
 
         with ui.row().classes("w-full justify-end gap-2 pt-2"):
             ui.button("Cancel", on_click=dialog.close).props("flat")
 
             def save() -> None:
-                new_settings = Settings(**draft)
+                new_settings = Settings(**draft)  # type: ignore[arg-type]
                 new_settings.save()
                 on_save(new_settings)
                 dialog.close()

@@ -1,8 +1,7 @@
-from typing import Callable
-
-from nicegui import ui
+from collections.abc import Callable
 
 from aethernet.stasis.actions import TypeText
+from nicegui import ui
 
 
 def render_big_input_dialog(*, on_submit: Callable[[TypeText], None]) -> ui.dialog:
@@ -12,11 +11,16 @@ def render_big_input_dialog(*, on_submit: Callable[[TypeText], None]) -> ui.dial
     submitting (native <textarea> behavior via NiceGUI's dialog, which
     already closes on Esc).
     """
-    with ui.dialog() as dialog, ui.card().classes("w-[640px] max-w-full bg-neutral-900 text-neutral-200"):
+    with (
+        ui.dialog() as dialog,
+        ui.card().classes("w-[640px] max-w-full bg-neutral-900 text-neutral-200"),
+    ):
         ui.label("Send text").classes("text-neutral-300 font-medium")
-        textarea = ui.textarea(placeholder="Type text to send to the remote host...").classes(
-            "w-full"
-        ).props("rows=10 autofocus outlined dark")
+        textarea = (
+            ui.textarea(placeholder="Type text to send to the remote host...")
+            .classes("w-full")
+            .props("rows=10 autofocus outlined dark")
+        )
 
         def submit() -> None:
             text = textarea.value or ""
